@@ -1,0 +1,910 @@
+{
+  "openapi": "3.0.1",
+  "info": {
+    "title": "MBurger v2",
+    "description": "Delivery API: published and preview content for websites and apps. Generated from openapi-delivery.yaml.",
+    "version": "1.0.0"
+  },
+  "tags": [
+    {
+      "name": "System"
+    },
+    {
+      "name": "Schema"
+    },
+    {
+      "name": "Content"
+    }
+  ],
+  "paths": {
+    "/health": {
+      "get": {
+        "summary": "Health check",
+        "deprecated": false,
+        "description": "Returns the stage name when the service is up. Needs no token.",
+        "operationId": "getDeliveryHealth",
+        "tags": [
+          "System"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "The service is up.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "ok"
+                          ]
+                        },
+                        "stage": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "status",
+                        "stage"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                },
+                "example": {
+                  "data": {
+                    "status": "ok",
+                    "stage": "dev"
+                  }
+                }
+              }
+            },
+            "headers": {}
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError",
+            "description": "Unexpected server error. The `X-Request-Id` response header identifies it in the logs."
+          }
+        },
+        "security": []
+      }
+    },
+    "/api/v1/schema": {
+      "get": {
+        "summary": "Get the content model",
+        "deprecated": false,
+        "description": "The content types and components of the token environment, without `private` fields. Use it to generate typed clients or to render content generically.",
+        "operationId": "getDeliverySchema",
+        "tags": [
+          "Schema"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Content types and components.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "contentTypes": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/DeliveryContentType"
+                          }
+                        },
+                        "components": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/DeliveryComponent"
+                          }
+                        }
+                      },
+                      "required": [
+                        "contentTypes",
+                        "components"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "description": "Published content: `public, s-maxage=<deliveryCacheSeconds>, stale-while-revalidate=30, stale-if-error=86400` (project setting, 60 s by default). Preview: `no-store`.",
+                "schema": {
+                  "type": "string",
+                  "description": "Published content: `public, s-maxage=<deliveryCacheSeconds>, stale-while-revalidate=30, stale-if-error=86400` (project setting, 60 s by default). Preview: `no-store`.",
+                  "example": "public, s-maxage=60, stale-while-revalidate=30, stale-if-error=86400"
+                }
+              },
+              "Cache-Tag": {
+                "required": false,
+                "description": "Published content only: the environment, content type and entries in the response, for tag-based purging.",
+                "schema": {
+                  "type": "string",
+                  "description": "Published content only: the environment, content type and entries in the response, for tag-based purging.",
+                  "example": "env:0192f3c0-0000-7000-8000-000000000001, type:bottle, entry:0192f3d4-0000-7000-8000-000000000002"
+                }
+              },
+              "X-Request-Id": {
+                "required": true,
+                "description": "Identifies the request in the logs.",
+                "schema": {
+                  "type": "string",
+                  "description": "Identifies the request in the logs."
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized",
+            "description": "Missing, invalid, expired or revoked credentials."
+          },
+          "404": {
+            "description": "Unknown content type or entry, or a route called on the wrong host.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "headers": {}
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError",
+            "description": "Unexpected server error. The `X-Request-Id` response header identifies it in the logs."
+          }
+        },
+        "security": []
+      }
+    },
+    "/api/v1/content/{contentType}": {
+      "get": {
+        "summary": "List entries of a content type",
+        "deprecated": false,
+        "description": "Published entries with a delivery token, current drafts with a preview token. Trashed entries are never returned. For a `single` content type the response is the one entry object instead of a list, and a 404 when it has no entry.",
+        "operationId": "listDeliveryEntries",
+        "tags": [
+          "Content"
+        ],
+        "parameters": [
+          {
+            "name": "contentType",
+            "in": "path",
+            "description": "`apiId` of the content type.",
+            "required": true,
+            "example": "",
+            "schema": {
+              "type": "string",
+              "description": "`apiId` of the content type.",
+              "example": "bottle"
+            }
+          },
+          {
+            "name": "locale",
+            "in": "query",
+            "description": "Locale to resolve localized fields in. Defaults to the project default locale. `*` returns every localized field as its raw `{ <locale>: value }` map with no fallback applied, and the entry `locale` is then `*`. Any other value that is not a project locale is a 422 `UNKNOWN_LOCALE`.",
+            "required": false,
+            "example": "",
+            "schema": {
+              "type": "string",
+              "description": "Locale to resolve localized fields in. Defaults to the project default locale. `*` returns every localized field as its raw `{ <locale>: value }` map with no fallback applied, and the entry `locale` is then `*`. Any other value that is not a project locale is a 422 `UNKNOWN_LOCALE`.",
+              "example": "it"
+            }
+          },
+          {
+            "name": "fallback",
+            "in": "query",
+            "description": "Disables the fallback chain: a localized field missing in `locale` is returned as `null`.",
+            "required": false,
+            "example": "",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "none"
+              ],
+              "description": "Disables the fallback chain: a localized field missing in `locale` is returned as `null`."
+            }
+          },
+          {
+            "name": "fields",
+            "in": "query",
+            "description": "Comma-separated fields to return besides the system fields. A dot path keeps its first segment.",
+            "required": false,
+            "example": "",
+            "schema": {
+              "type": "string",
+              "description": "Comma-separated fields to return besides the system fields. A dot path keeps its first segment.",
+              "example": "name,vintage,winery"
+            }
+          },
+          {
+            "name": "populate",
+            "in": "query",
+            "description": "Comma-separated relation and asset fields to expand into objects. Dot paths expand inside populated entries, up to 3 levels deep.",
+            "required": false,
+            "example": "",
+            "schema": {
+              "type": "string",
+              "description": "Comma-separated relation and asset fields to expand into objects. Dot paths expand inside populated entries, up to 3 levels deep.",
+              "example": "winery,label"
+            }
+          },
+          {
+            "name": "filter",
+            "in": "query",
+            "description": "Filters as `filter[<field>][<operator>]=<value>`, combined with AND. Operators: `eq`, `ne`, `in`, `nin`, `lt`, `lte`, `gt`, `gte`, `contains`, `startsWith`, `exists`; `in` and `nin` take comma-separated values. `<field>` is a field of the content type or `id`, `publishedAt`, `updatedAt`, `createdAt`. Localized fields are matched in `locale` (the project default locale when `locale=*`); relations match the related entry id. An unknown or `private` field is a 422 `UNKNOWN_FIELD`, an unknown operator a 422 `UNKNOWN_OPERATOR`.",
+            "required": false,
+            "example": {},
+            "schema": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                }
+              },
+              "description": "Filters as `filter[<field>][<operator>]=<value>`, combined with AND. Operators: `eq`, `ne`, `in`, `nin`, `lt`, `lte`, `gt`, `gte`, `contains`, `startsWith`, `exists`; `in` and `nin` take comma-separated values. `<field>` is a field of the content type or `id`, `publishedAt`, `updatedAt`, `createdAt`. Localized fields are matched in `locale` (the project default locale when `locale=*`); relations match the related entry id. An unknown or `private` field is a 422 `UNKNOWN_FIELD`, an unknown operator a 422 `UNKNOWN_OPERATOR`.",
+              "example": {
+                "vintage": {
+                  "gte": "2015"
+                },
+                "winery": {
+                  "eq": "0192f3a1-0000-7000-8000-000000000003"
+                }
+              }
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "description": "Comma-separated sort keys, applied in order, each prefixed with `-` for descending: `id`, `publishedAt`, `updatedAt`, `createdAt` or a field of the content type. Localized fields sort on `locale` (the project default locale when `locale=*`), without fallback; entries missing a field value sort last. Ties are broken by `id`. Defaults to `-publishedAt`. An unknown or `private` field is a 422 `UNKNOWN_FIELD` naming the field.",
+            "required": false,
+            "example": "",
+            "schema": {
+              "type": "string",
+              "description": "Comma-separated sort keys, applied in order, each prefixed with `-` for descending: `id`, `publishedAt`, `updatedAt`, `createdAt` or a field of the content type. Localized fields sort on `locale` (the project default locale when `locale=*`), without fallback; entries missing a field value sort last. Ties are broken by `id`. Defaults to `-publishedAt`. An unknown or `private` field is a 422 `UNKNOWN_FIELD` naming the field.",
+              "example": "-vintage,name"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Full-text search over the entry content.",
+            "required": false,
+            "example": "",
+            "schema": {
+              "type": "string",
+              "description": "Full-text search over the entry content.",
+              "example": "barolo"
+            }
+          },
+          {
+            "name": "skip",
+            "in": "query",
+            "description": "Entries to skip.",
+            "required": false,
+            "example": "",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "description": "Entries to skip.",
+              "nullable": true,
+              "example": 0
+            }
+          },
+          {
+            "name": "take",
+            "in": "query",
+            "description": "Page size, at most 100.",
+            "required": false,
+            "example": "",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25,
+              "description": "Page size, at most 100.",
+              "example": 25
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of entries, or the entry of a `single` content type.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/DeliveryEntry"
+                          }
+                        },
+                        "meta": {
+                          "$ref": "#/components/schemas/PaginationMeta"
+                        }
+                      },
+                      "required": [
+                        "data",
+                        "meta"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/DeliveryEntry"
+                        }
+                      },
+                      "required": [
+                        "data"
+                      ]
+                    }
+                  ]
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "description": "Published content: `public, s-maxage=<deliveryCacheSeconds>, stale-while-revalidate=30, stale-if-error=86400` (project setting, 60 s by default). Preview: `no-store`.",
+                "schema": {
+                  "type": "string",
+                  "description": "Published content: `public, s-maxage=<deliveryCacheSeconds>, stale-while-revalidate=30, stale-if-error=86400` (project setting, 60 s by default). Preview: `no-store`.",
+                  "example": "public, s-maxage=60, stale-while-revalidate=30, stale-if-error=86400"
+                }
+              },
+              "Cache-Tag": {
+                "required": false,
+                "description": "Published content only: the environment, content type and entries in the response, for tag-based purging.",
+                "schema": {
+                  "type": "string",
+                  "description": "Published content only: the environment, content type and entries in the response, for tag-based purging.",
+                  "example": "env:0192f3c0-0000-7000-8000-000000000001, type:bottle, entry:0192f3d4-0000-7000-8000-000000000002"
+                }
+              },
+              "X-Request-Id": {
+                "required": true,
+                "description": "Identifies the request in the logs.",
+                "schema": {
+                  "type": "string",
+                  "description": "Identifies the request in the logs."
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized",
+            "description": "Missing, invalid, expired or revoked credentials."
+          },
+          "404": {
+            "description": "Unknown content type or entry, or a route called on the wrong host.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "headers": {}
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError",
+            "description": "The request failed validation: one error per offending field, with the Zod issue code in `reason`."
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError",
+            "description": "Unexpected server error. The `X-Request-Id` response header identifies it in the logs."
+          }
+        },
+        "security": []
+      }
+    },
+    "/api/v1/content/{contentType}/{entryId}": {
+      "get": {
+        "summary": "Get one entry",
+        "deprecated": false,
+        "description": "One entry by id: its published document with a delivery token, its draft with a preview token. 404 when it does not exist, is trashed, is not published (delivery token) or belongs to another content type.",
+        "operationId": "getDeliveryEntry",
+        "tags": [
+          "Content"
+        ],
+        "parameters": [
+          {
+            "name": "contentType",
+            "in": "path",
+            "description": "`apiId` of the content type.",
+            "required": true,
+            "example": "",
+            "schema": {
+              "type": "string",
+              "description": "`apiId` of the content type.",
+              "example": "bottle"
+            }
+          },
+          {
+            "name": "entryId",
+            "in": "path",
+            "description": "",
+            "required": true,
+            "example": "",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "example": "0192f3d4-0000-7000-8000-000000000002"
+            }
+          },
+          {
+            "name": "locale",
+            "in": "query",
+            "description": "Locale to resolve localized fields in. Defaults to the project default locale. `*` returns every localized field as its raw `{ <locale>: value }` map with no fallback applied, and the entry `locale` is then `*`. Any other value that is not a project locale is a 422 `UNKNOWN_LOCALE`.",
+            "required": false,
+            "example": "",
+            "schema": {
+              "type": "string",
+              "description": "Locale to resolve localized fields in. Defaults to the project default locale. `*` returns every localized field as its raw `{ <locale>: value }` map with no fallback applied, and the entry `locale` is then `*`. Any other value that is not a project locale is a 422 `UNKNOWN_LOCALE`.",
+              "example": "it"
+            }
+          },
+          {
+            "name": "fallback",
+            "in": "query",
+            "description": "Disables the fallback chain: a localized field missing in `locale` is returned as `null`.",
+            "required": false,
+            "example": "",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "none"
+              ],
+              "description": "Disables the fallback chain: a localized field missing in `locale` is returned as `null`."
+            }
+          },
+          {
+            "name": "fields",
+            "in": "query",
+            "description": "Comma-separated fields to return besides the system fields. A dot path keeps its first segment.",
+            "required": false,
+            "example": "",
+            "schema": {
+              "type": "string",
+              "description": "Comma-separated fields to return besides the system fields. A dot path keeps its first segment.",
+              "example": "name,vintage,winery"
+            }
+          },
+          {
+            "name": "populate",
+            "in": "query",
+            "description": "Comma-separated relation and asset fields to expand into objects. Dot paths expand inside populated entries, up to 3 levels deep.",
+            "required": false,
+            "example": "",
+            "schema": {
+              "type": "string",
+              "description": "Comma-separated relation and asset fields to expand into objects. Dot paths expand inside populated entries, up to 3 levels deep.",
+              "example": "winery,label"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The entry.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/DeliveryEntry"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "description": "Published content: `public, s-maxage=<deliveryCacheSeconds>, stale-while-revalidate=30, stale-if-error=86400` (project setting, 60 s by default). Preview: `no-store`.",
+                "schema": {
+                  "type": "string",
+                  "description": "Published content: `public, s-maxage=<deliveryCacheSeconds>, stale-while-revalidate=30, stale-if-error=86400` (project setting, 60 s by default). Preview: `no-store`.",
+                  "example": "public, s-maxage=60, stale-while-revalidate=30, stale-if-error=86400"
+                }
+              },
+              "Cache-Tag": {
+                "required": false,
+                "description": "Published content only: the environment, content type and entries in the response, for tag-based purging.",
+                "schema": {
+                  "type": "string",
+                  "description": "Published content only: the environment, content type and entries in the response, for tag-based purging.",
+                  "example": "env:0192f3c0-0000-7000-8000-000000000001, type:bottle, entry:0192f3d4-0000-7000-8000-000000000002"
+                }
+              },
+              "X-Request-Id": {
+                "required": true,
+                "description": "Identifies the request in the logs.",
+                "schema": {
+                  "type": "string",
+                  "description": "Identifies the request in the logs."
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized",
+            "description": "Missing, invalid, expired or revoked credentials."
+          },
+          "404": {
+            "description": "Unknown content type or entry, or a route called on the wrong host.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "headers": {}
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError",
+            "description": "The request failed validation: one error per offending field, with the Zod issue code in `reason`."
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError",
+            "description": "Unexpected server error. The `X-Request-Id` response header identifies it in the logs."
+          }
+        },
+        "security": []
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "DeliveryContentType": {
+        "type": "object",
+        "properties": {
+          "apiId": {
+            "type": "string",
+            "example": "bottle"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "collection",
+              "single"
+            ]
+          },
+          "name": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "properties": {},
+            "example": {
+              "en": "Bottle",
+              "it": "Bottiglia"
+            }
+          },
+          "displayField": {
+            "type": "string",
+            "example": "name"
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DeliveryFieldDefinition"
+            }
+          }
+        },
+        "required": [
+          "apiId",
+          "kind",
+          "name",
+          "fields"
+        ],
+        "additionalProperties": {},
+        "description": "A content type without its `private` fields."
+      },
+      "DeliveryFieldDefinition": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "type"
+        ],
+        "additionalProperties": {},
+        "description": "A field definition: `id`, `type` and the options of that type (see the schema template guide)."
+      },
+      "DeliveryComponent": {
+        "type": "object",
+        "properties": {
+          "apiId": {
+            "type": "string",
+            "example": "seo"
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DeliveryFieldDefinition"
+            }
+          }
+        },
+        "required": [
+          "apiId",
+          "fields"
+        ],
+        "additionalProperties": {}
+      },
+      "ErrorEnvelope": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "nullable": true
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ErrorItem"
+            }
+          }
+        },
+        "required": [
+          "data",
+          "errors"
+        ]
+      },
+      "ErrorItem": {
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string",
+            "example": "Resource not found"
+          },
+          "code": {
+            "type": "string",
+            "enum": [
+              "VALIDATION_ERROR",
+              "NOT_FOUND",
+              "UNAUTHORIZED",
+              "FORBIDDEN",
+              "CONFLICT",
+              "QUOTA_EXCEEDED",
+              "RATE_LIMITED",
+              "RESPONSE_TOO_LARGE",
+              "INTERNAL",
+              "GONE"
+            ],
+            "example": "NOT_FOUND"
+          },
+          "reason": {
+            "type": "string",
+            "example": "REQUIRED"
+          },
+          "field": {
+            "type": "string"
+          },
+          "locale": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "message",
+          "code"
+        ]
+      },
+      "DeliveryEntry": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "example": "0192f3d4-0000-7000-8000-000000000002"
+          },
+          "contentType": {
+            "type": "string",
+            "description": "`apiId` of the content type.",
+            "example": "bottle"
+          },
+          "locale": {
+            "type": "string",
+            "description": "Locale the values were resolved in, or `*` when the request asked for `locale=*` and localized fields are raw maps.",
+            "example": "it"
+          },
+          "locales": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Project locales in which every required field of the entry has a value. A required non-localized field with a value counts for every locale; an entry without required fields lists every project locale.",
+            "example": [
+              "it",
+              "en"
+            ]
+          },
+          "publishedAt": {
+            "type": "string",
+            "nullable": true,
+            "example": "2026-09-01T10:00:00.000Z"
+          },
+          "updatedAt": {
+            "type": "string",
+            "example": "2026-09-05T09:12:00.000Z"
+          }
+        },
+        "required": [
+          "id",
+          "contentType",
+          "locale",
+          "locales",
+          "publishedAt",
+          "updatedAt"
+        ],
+        "additionalProperties": {},
+        "description": "System fields plus the fields of the content type at top level. `private` fields are never returned. Localized fields hold the value of the requested locale, following the fallback chain unless `fallback=none`; with `locale=*` they hold the stored `{ <locale>: value }` map, without fallback, and populated asset `alt` and `caption` are maps too. Relations are entry ids, and assets `{ id, focalPoint?, crop? }`, unless listed in `populate`, which replaces them with the related entry or the asset object (with its `url` on the media host).",
+        "example": {
+          "id": "0192f3d4-0000-7000-8000-000000000002",
+          "contentType": "bottle",
+          "locale": "it",
+          "locales": [
+            "it",
+            "en"
+          ],
+          "publishedAt": "2026-09-01T10:00:00.000Z",
+          "updatedAt": "2026-09-05T09:12:00.000Z",
+          "name": "Barolo Riserva",
+          "vintage": 2019,
+          "winery": {
+            "id": "0192f3a1-0000-7000-8000-000000000003",
+            "contentType": "winery",
+            "name": "Cantina Rossi"
+          }
+        }
+      },
+      "PaginationMeta": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "skip": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "take": {
+            "type": "integer",
+            "exclusiveMinimum": true,
+            "minimum": 0
+          }
+        },
+        "required": [
+          "total",
+          "skip",
+          "take"
+        ]
+      }
+    },
+    "responses": {
+      "Unauthorized": {
+        "description": "Missing, invalid, expired or revoked credentials.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorEnvelope"
+            },
+            "examples": {
+              "Success Example": {
+                "summary": "Success Example",
+                "value": {
+                  "data": null,
+                  "errors": [
+                    {
+                      "message": "Authentication required",
+                      "code": "UNAUTHORIZED"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "ValidationError": {
+        "description": "The request failed validation: one error per offending field, with the Zod issue code in `reason`.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorEnvelope"
+            },
+            "examples": {
+              "Success Example": {
+                "summary": "Success Example",
+                "value": {
+                  "data": null,
+                  "errors": [
+                    {
+                      "message": "Required",
+                      "code": "VALIDATION_ERROR",
+                      "reason": "invalid_type",
+                      "field": "name"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "InternalError": {
+        "description": "Unexpected server error. The `X-Request-Id` response header identifies it in the logs.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorEnvelope"
+            },
+            "examples": {
+              "Success Example": {
+                "summary": "Success Example",
+                "value": {
+                  "data": null,
+                  "errors": [
+                    {
+                      "message": "Internal server error",
+                      "code": "INTERNAL"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "securitySchemes": {
+      "deliveryToken": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "A `mb_delivery_*` or `mb_preview_*` API token."
+      },
+      "deliveryTokenHeader": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-MBurger-Token",
+        "description": "The same token in a custom header, for clients that cannot set `Authorization`."
+      }
+    }
+  },
+  "servers": [],
+  "security": []
+}

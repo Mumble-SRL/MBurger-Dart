@@ -1,0 +1,4 @@
+# Ignore all test files
+test/*
+# Ignore pubspec.yaml to preserve manual changes
+pubspec.yaml
