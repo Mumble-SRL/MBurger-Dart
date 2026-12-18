@@ -27,8 +27,11 @@
 //      `try`, so their network errors become an ApiException like every other
 //      request's, and renames the generator's outdated
 //      `deprecated_member_use_from_same_package` ignores.
-//   9. Analyzes the client and fails on any issue, infos included.
-//  10. Checks that every dependency of the generated client is declared in
+//   9. Replaces ApiException, which keeps the raw response body as its
+//      message, with one that reads the `ErrorEnvelope` of the body: its
+//      `message` is the text of the errors, fit to show to a user.
+//  10. Analyzes the client and fails on any issue, infos included.
+//  11. Checks that every dependency of the generated client is declared in
 //      the root pubspec.yaml.
 //
 // It exits with a non-zero code, and a message, at the first step that fails.
@@ -44,6 +47,7 @@ const String _modelDir = '$_clientDir/lib/model';
 const String _listResponsePath =
     '$_modelDir/list_delivery_entries200_response.dart';
 const String _entryPath = '$_modelDir/delivery_entry.dart';
+const String _apiExceptionPath = '$_clientDir/lib/api_exception.dart';
 
 Future<void> main() async {
   try {
@@ -80,6 +84,10 @@ Future<void> main() async {
 
     _step('Fixing api_client.dart');
     _fixApiClient();
+
+    _step('Replacing ApiException');
+    _checkErrorSpec();
+    File(_apiExceptionPath).writeAsStringSync(_apiExceptionModel);
     await _dart(<String>['format', '$_clientDir/lib']);
 
     _step('Analyzing the client');
@@ -145,6 +153,39 @@ void _checkEntrySpec() {
     throw const _GenerationException(
       'The DeliveryEntry schema changed in the spec. Review _entryModel and '
       '_checkEntrySpec in tool/generate_api.dart before regenerating.',
+    );
+  }
+}
+
+/// Fails unless `ErrorEnvelope` still has the required `errors` list of
+/// `ErrorItem`, each with a required string `message`: the shape
+/// [_apiExceptionModel] reads.
+void _checkErrorSpec() {
+  final spec =
+      jsonDecode(File(_specPath).readAsStringSync()) as Map<String, dynamic>;
+  final schemas = _at(spec, <String>['components', 'schemas']);
+
+  final errors =
+      _at(schemas, <String>['ErrorEnvelope', 'properties', 'errors']);
+  final envelopeRequired = _at(schemas, <String>['ErrorEnvelope', 'required']);
+  final message = _at(schemas, <String>['ErrorItem', 'properties', 'message']);
+  final itemRequired = _at(schemas, <String>['ErrorItem', 'required']);
+
+  final isExpected = errors is Map &&
+      errors['type'] == 'array' &&
+      _at(errors, <String>['items', r'$ref']) ==
+          '#/components/schemas/ErrorItem' &&
+      envelopeRequired is List &&
+      envelopeRequired.contains('errors') &&
+      message is Map &&
+      message['type'] == 'string' &&
+      itemRequired is List &&
+      itemRequired.contains('message');
+  if (!isExpected) {
+    throw const _GenerationException(
+      'The ErrorEnvelope or ErrorItem schema changed in the spec. Review '
+      '_apiExceptionModel and _checkErrorSpec in tool/generate_api.dart '
+      'before regenerating.',
     );
   }
 }
@@ -701,5 +742,161 @@ class DeliveryEntry {
     'publishedAt',
     'updatedAt',
   };
+}
+''';
+
+/// Replaces the generated `ApiException`.
+///
+/// The generated one keeps the raw response body as its `message`, so the
+/// error text sits inside the JSON of an `ErrorEnvelope`. This one keeps the
+/// body in `body` and makes `message` the text of the envelope's errors.
+const String _apiExceptionModel = r'''
+//
+// AUTO-GENERATED FILE, DO NOT MODIFY!
+// Replaced by tool/generate_api.dart: edit it there.
+//
+// @dart=2.18
+
+// ignore_for_file: unused_element, unused_import
+// ignore_for_file: always_put_required_named_parameters_first
+// ignore_for_file: constant_identifier_names
+// ignore_for_file: lines_longer_than_80_chars
+
+part of openapi.api;
+
+/// A failed request: an error response of the API, or a request that never
+/// got one.
+class ApiException implements Exception {
+  /// Builds the exception of a response with status [code].
+  ///
+  /// [body] is the response body, or the client's own description of the
+  /// failure. When it is an `ErrorEnvelope`, [message] is the text of its
+  /// errors and [errors] holds them.
+  ApiException(this.code, String? body)
+      : body = body,
+        innerException = null,
+        stackTrace = null,
+        errors = _errorsOf(body),
+        message = _messageOf(code, body);
+
+  /// Builds the exception of a request that failed with [innerException].
+  ApiException.withInner(
+    this.code,
+    String? body,
+    this.innerException,
+    this.stackTrace,
+  )   : body = body,
+        errors = _errorsOf(body),
+        message = _messageOf(code, body);
+
+  /// The HTTP status of the response; 400 when no response arrived.
+  final int code;
+
+  /// Text that can be shown to the user, never empty: the messages of the
+  /// API's errors, one per line; else a short plain-text body, such as the
+  /// client's own description of the failure; else a description of [code].
+  final String message;
+
+  /// The raw response body, or the client's own description of the failure.
+  final String? body;
+
+  /// The errors of the API's `ErrorEnvelope`; empty when the body is not one.
+  final List<ErrorItem> errors;
+
+  /// The error that stopped the request, when it never got a response.
+  final Exception? innerException;
+
+  /// Where [innerException] was thrown.
+  final StackTrace? stackTrace;
+
+  @override
+  String toString() => innerException == null
+      ? 'ApiException $code: $message'
+      : 'ApiException $code: $message (Inner exception: $innerException)';
+
+  /// The longest body [message] shows as it is.
+  static const int _maxPlainTextLength = 300;
+
+  /// The `errors` list of [body], or null when [body] is not JSON with one.
+  static List<dynamic>? _rawErrorsOf(String? body) {
+    if (body == null || body.isEmpty) {
+      return null;
+    }
+    final Object? json;
+    try {
+      json = jsonDecode(body);
+    } on FormatException {
+      return null;
+    }
+    if (json is! Map) {
+      return null;
+    }
+    final errors = json['errors'];
+    return errors is List ? errors : null;
+  }
+
+  static List<ErrorItem> _errorsOf(String? body) {
+    final rawErrors = _rawErrorsOf(body) ?? const <dynamic>[];
+    return <ErrorItem>[
+      for (final raw in rawErrors)
+        // ErrorItem.fromJson throws on a missing message or an unknown code.
+        if (raw is Map &&
+            raw['message'] is String &&
+            ErrorItemCodeEnum.fromJson(raw['code']) != null)
+          ErrorItem.fromJson(raw)!,
+    ];
+  }
+
+  static String _messageOf(int code, String? body) {
+    final messages = <String>[
+      for (final raw in _rawErrorsOf(body) ?? const <dynamic>[])
+        if (raw is Map && raw['message'] is String)
+          (raw['message'] as String).trim(),
+    ]..removeWhere((message) => message.isEmpty);
+    if (messages.isNotEmpty) {
+      return messages.join('\n');
+    }
+    final text = body?.trim() ?? '';
+    if (_isPlainText(text)) {
+      return text;
+    }
+    return _statusMessage(code);
+  }
+
+  /// Whether [text] reads as a message: not empty, not too long, and neither
+  /// JSON nor markup, such as the HTML error page of a proxy.
+  static bool _isPlainText(String text) =>
+      text.isNotEmpty &&
+      text.length <= _maxPlainTextLength &&
+      !text.startsWith('{') &&
+      !text.startsWith('[') &&
+      !text.startsWith('<');
+
+  static String _statusMessage(int code) {
+    switch (code) {
+      case HttpStatus.badRequest:
+        return 'The request is not valid.';
+      case HttpStatus.unauthorized:
+        return 'Authentication required.';
+      case HttpStatus.forbidden:
+        return 'Access denied.';
+      case HttpStatus.notFound:
+        return 'Not found.';
+      case HttpStatus.requestTimeout:
+      case HttpStatus.gatewayTimeout:
+        return 'The server took too long to respond.';
+      case HttpStatus.unprocessableEntity:
+        return 'The request is not valid.';
+      case HttpStatus.tooManyRequests:
+        return 'Too many requests. Try again later.';
+      case HttpStatus.badGateway:
+      case HttpStatus.serviceUnavailable:
+        return 'The service is unavailable. Try again later.';
+    }
+    if (code >= HttpStatus.internalServerError) {
+      return 'The server ran into an error. Try again later.';
+    }
+    return 'The request failed with status $code.';
+  }
 }
 ''';

@@ -91,7 +91,12 @@ final contentTypes = schema!.data.contentTypes;
 
 ### Errors
 
-A failed request throws an `ApiException` with the HTTP status in `code` and the response body in `message`:
+A failed request throws an `ApiException`:
+
+- `code`: the HTTP status, or 400 when no response arrived.
+- `message`: text you can show to the user, never empty. It holds the messages of the API's errors, one per line. If the response has none, it holds a short plain-text body, such as the client's own description of a connection error. If the body is empty, invalid JSON, HTML or too long, it holds a generic description of the status, such as `Not found.`
+- `errors`: the API's errors as `ErrorItem`s, with `code`, `field` and `reason`. It is empty when the response is not an error envelope.
+- `body`: the raw response body.
 
 ```dart
 try {
@@ -100,8 +105,11 @@ try {
   if (e.code == 404) {
     // Missing, trashed, unpublished, or of another content type.
   }
+  showError(e.message);
 }
 ```
+
+`toString()` prints `ApiException <code>: <message>`.
 
 ## Development
 
