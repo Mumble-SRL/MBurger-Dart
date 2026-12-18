@@ -1,5 +1,6 @@
 //
 // AUTO-GENERATED FILE, DO NOT MODIFY!
+// Replaced by tool/generate_api.dart: edit it there.
 //
 // @dart=2.18
 
@@ -10,6 +11,8 @@
 
 part of openapi.api;
 
+/// An entry: its system fields, plus the fields of its content type in
+/// [fields].
 class DeliveryEntry {
   /// Returns a new [DeliveryEntry] instance.
   DeliveryEntry({
@@ -19,6 +22,7 @@ class DeliveryEntry {
     this.locales = const [],
     required this.publishedAt,
     required this.updatedAt,
+    this.fields = const {},
   });
 
   String id;
@@ -36,6 +40,19 @@ class DeliveryEntry {
 
   String updatedAt;
 
+  /// The fields of the content type, keyed by field `apiId`, as the API
+  /// returned them: every key of the entry that is not a system field.
+  ///
+  /// Localized fields hold the value of the requested locale, or the
+  /// `{ <locale>: value }` map with `locale=*`. Relations are entry ids and
+  /// assets `{ id, focalPoint?, crop? }`, unless listed in `populate`, which
+  /// replaces them with the related entry or the asset object.
+  Map<String, dynamic> fields;
+
+  /// The value of the content type field [key], or null if the entry does
+  /// not have it.
+  dynamic operator [](String key) => fields[key];
+
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -45,7 +62,8 @@ class DeliveryEntry {
           other.locale == locale &&
           _deepEquality.equals(other.locales, locales) &&
           other.publishedAt == publishedAt &&
-          other.updatedAt == updatedAt;
+          other.updatedAt == updatedAt &&
+          _deepEquality.equals(other.fields, fields);
 
   @override
   int get hashCode =>
@@ -53,26 +71,25 @@ class DeliveryEntry {
       (id.hashCode) +
       (contentType.hashCode) +
       (locale.hashCode) +
-      (locales.hashCode) +
+      _deepEquality.hash(locales) +
       (publishedAt == null ? 0 : publishedAt!.hashCode) +
-      (updatedAt.hashCode);
+      (updatedAt.hashCode) +
+      _deepEquality.hash(fields);
 
   @override
   String toString() =>
-      'DeliveryEntry[id=$id, contentType=$contentType, locale=$locale, locales=$locales, publishedAt=$publishedAt, updatedAt=$updatedAt]';
+      'DeliveryEntry[id=$id, contentType=$contentType, locale=$locale, locales=$locales, publishedAt=$publishedAt, updatedAt=$updatedAt, fields=$fields]';
 
+  /// Serializes back to the shape the API returned, content fields at top
+  /// level.
   Map<String, dynamic> toJson() {
-    final json = <String, dynamic>{};
-    json[r'id'] = this.id;
-    json[r'contentType'] = this.contentType;
-    json[r'locale'] = this.locale;
-    json[r'locales'] = this.locales;
-    if (this.publishedAt != null) {
-      json[r'publishedAt'] = this.publishedAt;
-    } else {
-      json[r'publishedAt'] = null;
-    }
-    json[r'updatedAt'] = this.updatedAt;
+    final json = <String, dynamic>{...fields};
+    json[r'id'] = id;
+    json[r'contentType'] = contentType;
+    json[r'locale'] = locale;
+    json[r'locales'] = locales;
+    json[r'publishedAt'] = publishedAt;
+    json[r'updatedAt'] = updatedAt;
     return json;
   }
 
@@ -105,6 +122,10 @@ class DeliveryEntry {
             : const [],
         publishedAt: mapValueOfType<String>(json, r'publishedAt'),
         updatedAt: mapValueOfType<String>(json, r'updatedAt')!,
+        fields: Map<String, dynamic>.unmodifiable(<String, dynamic>{
+          for (final entry in json.entries)
+            if (!requiredKeys.contains(entry.key)) entry.key: entry.value,
+        }),
       );
     }
     return null;
@@ -159,7 +180,7 @@ class DeliveryEntry {
     return map;
   }
 
-  /// The list of required keys that must be present in a JSON.
+  /// The system keys: required in every entry, and never content fields.
   static const requiredKeys = <String>{
     'id',
     'contentType',

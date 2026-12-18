@@ -16,16 +16,19 @@
 //   5. Replaces the model of `GET /api/v1/content/{contentType}`, whose
 //      `anyOf` response the generator cannot represent, after checking that
 //      the spec still has the shape the replacement handles.
-//   6. Removes the debug asserts that reject null values of required keys:
+//   6. Replaces the DeliveryEntry model, which drops the content fields the
+//      spec allows as `additionalProperties`, after checking that the spec
+//      still has the system fields the replacement declares.
+//   7. Removes the debug asserts that reject null values of required keys:
 //      they also fire for required keys the spec marks nullable, such as
 //      `DeliveryEntry.publishedAt` of an unpublished entry. Fails if any
 //      model still refers to `ModelNull`.
-//   7. Fixes api_client.dart: awaits the streamed responses returned inside
+//   8. Fixes api_client.dart: awaits the streamed responses returned inside
 //      `try`, so their network errors become an ApiException like every other
 //      request's, and renames the generator's outdated
 //      `deprecated_member_use_from_same_package` ignores.
-//   8. Analyzes the client and fails on any issue, infos included.
-//   9. Checks that every dependency of the generated client is declared in
+//   9. Analyzes the client and fails on any issue, infos included.
+//  10. Checks that every dependency of the generated client is declared in
 //      the root pubspec.yaml.
 //
 // It exits with a non-zero code, and a message, at the first step that fails.
@@ -40,6 +43,7 @@ const String _clientDir = 'lib/api';
 const String _modelDir = '$_clientDir/lib/model';
 const String _listResponsePath =
     '$_modelDir/list_delivery_entries200_response.dart';
+const String _entryPath = '$_modelDir/delivery_entry.dart';
 
 Future<void> main() async {
   try {
@@ -66,6 +70,10 @@ Future<void> main() async {
     _step('Fixing the list entries response');
     _checkListResponseSpec();
     File(_listResponsePath).writeAsStringSync(_listResponseModel);
+
+    _step('Fixing the entry model');
+    _checkEntrySpec();
+    File(_entryPath).writeAsStringSync(_entryModel);
 
     _step('Fixing null asserts');
     _fixModels();
@@ -99,6 +107,44 @@ void _checkClientWasGenerated(DateTime startedAt) {
     throw const _GenerationException(
       '$_listResponsePath was not generated: the list response schema was '
       'renamed or removed. Update tool/generate_api.dart.',
+    );
+  }
+  if (!File(_entryPath).existsSync()) {
+    throw const _GenerationException(
+      '$_entryPath was not generated: the DeliveryEntry schema was renamed '
+      'or removed. Update tool/generate_api.dart.',
+    );
+  }
+}
+
+/// Fails unless `DeliveryEntry` still has the system fields and required
+/// keys [_entryModel] declares, and still allows additional properties: the
+/// content fields that the generator drops and [_entryModel] keeps.
+void _checkEntrySpec() {
+  final spec =
+      jsonDecode(File(_specPath).readAsStringSync()) as Map<String, dynamic>;
+  final schema = _at(spec, <String>['components', 'schemas', 'DeliveryEntry']);
+
+  const expectedFields = <String>[
+    'id',
+    'contentType',
+    'locale',
+    'locales',
+    'publishedAt',
+    'updatedAt',
+  ];
+  final properties = _at(schema, <String>['properties']);
+  final required = _at(schema, <String>['required']);
+  final additional = _at(schema, <String>['additionalProperties']);
+
+  if (properties is! Map ||
+      jsonEncode(properties.keys.toList()) != jsonEncode(expectedFields) ||
+      jsonEncode(required) != jsonEncode(expectedFields) ||
+      additional == null ||
+      additional == false) {
+    throw const _GenerationException(
+      'The DeliveryEntry schema changed in the spec. Review _entryModel and '
+      '_checkEntrySpec in tool/generate_api.dart before regenerating.',
     );
   }
 }
@@ -453,6 +499,207 @@ class ListDeliveryEntries200Response {
   /// `meta` is present only for a page.
   static const requiredKeys = <String>{
     'data',
+  };
+}
+''';
+
+/// Replaces the generated `DeliveryEntry`.
+///
+/// The spec returns the system fields plus the fields of the content type at
+/// top level (`additionalProperties`). The generator ignores
+/// `additionalProperties` and drops the content fields; here they are kept
+/// in `DeliveryEntry.fields`.
+const String _entryModel = r'''
+//
+// AUTO-GENERATED FILE, DO NOT MODIFY!
+// Replaced by tool/generate_api.dart: edit it there.
+//
+// @dart=2.18
+
+// ignore_for_file: unused_element, unused_import
+// ignore_for_file: always_put_required_named_parameters_first
+// ignore_for_file: constant_identifier_names
+// ignore_for_file: lines_longer_than_80_chars
+
+part of openapi.api;
+
+/// An entry: its system fields, plus the fields of its content type in
+/// [fields].
+class DeliveryEntry {
+  /// Returns a new [DeliveryEntry] instance.
+  DeliveryEntry({
+    required this.id,
+    required this.contentType,
+    required this.locale,
+    this.locales = const [],
+    required this.publishedAt,
+    required this.updatedAt,
+    this.fields = const {},
+  });
+
+  String id;
+
+  /// `apiId` of the content type.
+  String contentType;
+
+  /// Locale the values were resolved in, or `*` when the request asked for `locale=*` and localized fields are raw maps.
+  String locale;
+
+  /// Project locales in which every required field of the entry has a value. A required non-localized field with a value counts for every locale; an entry without required fields lists every project locale.
+  List<String> locales;
+
+  String? publishedAt;
+
+  String updatedAt;
+
+  /// The fields of the content type, keyed by field `apiId`, as the API
+  /// returned them: every key of the entry that is not a system field.
+  ///
+  /// Localized fields hold the value of the requested locale, or the
+  /// `{ <locale>: value }` map with `locale=*`. Relations are entry ids and
+  /// assets `{ id, focalPoint?, crop? }`, unless listed in `populate`, which
+  /// replaces them with the related entry or the asset object.
+  Map<String, dynamic> fields;
+
+  /// The value of the content type field [key], or null if the entry does
+  /// not have it.
+  dynamic operator [](String key) => fields[key];
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is DeliveryEntry &&
+          other.id == id &&
+          other.contentType == contentType &&
+          other.locale == locale &&
+          _deepEquality.equals(other.locales, locales) &&
+          other.publishedAt == publishedAt &&
+          other.updatedAt == updatedAt &&
+          _deepEquality.equals(other.fields, fields);
+
+  @override
+  int get hashCode =>
+      // ignore: unnecessary_parenthesis
+      (id.hashCode) +
+      (contentType.hashCode) +
+      (locale.hashCode) +
+      _deepEquality.hash(locales) +
+      (publishedAt == null ? 0 : publishedAt!.hashCode) +
+      (updatedAt.hashCode) +
+      _deepEquality.hash(fields);
+
+  @override
+  String toString() =>
+      'DeliveryEntry[id=$id, contentType=$contentType, locale=$locale, locales=$locales, publishedAt=$publishedAt, updatedAt=$updatedAt, fields=$fields]';
+
+  /// Serializes back to the shape the API returned, content fields at top
+  /// level.
+  Map<String, dynamic> toJson() {
+    final json = <String, dynamic>{...fields};
+    json[r'id'] = id;
+    json[r'contentType'] = contentType;
+    json[r'locale'] = locale;
+    json[r'locales'] = locales;
+    json[r'publishedAt'] = publishedAt;
+    json[r'updatedAt'] = updatedAt;
+    return json;
+  }
+
+  /// Returns a new [DeliveryEntry] instance and imports its values from
+  /// [value] if it's a [Map], null otherwise.
+  // ignore: prefer_constructors_over_static_methods
+  static DeliveryEntry? fromJson(dynamic value) {
+    if (value is Map) {
+      final json = value.cast<String, dynamic>();
+
+      // Ensure that the map contains the required keys.
+      // Note 1: the values aren't checked for validity beyond being non-null.
+      // Note 2: this code is stripped in release mode!
+      assert(() {
+        requiredKeys.forEach((key) {
+          assert(json.containsKey(key),
+              'Required key "DeliveryEntry[$key]" is missing from JSON.');
+        });
+        return true;
+      }());
+
+      return DeliveryEntry(
+        id: mapValueOfType<String>(json, r'id')!,
+        contentType: mapValueOfType<String>(json, r'contentType')!,
+        locale: mapValueOfType<String>(json, r'locale')!,
+        locales: json[r'locales'] is Iterable
+            ? (json[r'locales'] as Iterable)
+                .cast<String>()
+                .toList(growable: false)
+            : const [],
+        publishedAt: mapValueOfType<String>(json, r'publishedAt'),
+        updatedAt: mapValueOfType<String>(json, r'updatedAt')!,
+        fields: Map<String, dynamic>.unmodifiable(<String, dynamic>{
+          for (final entry in json.entries)
+            if (!requiredKeys.contains(entry.key)) entry.key: entry.value,
+        }),
+      );
+    }
+    return null;
+  }
+
+  static List<DeliveryEntry> listFromJson(
+    dynamic json, {
+    bool growable = false,
+  }) {
+    final result = <DeliveryEntry>[];
+    if (json is List && json.isNotEmpty) {
+      for (final row in json) {
+        final value = DeliveryEntry.fromJson(row);
+        if (value != null) {
+          result.add(value);
+        }
+      }
+    }
+    return result.toList(growable: growable);
+  }
+
+  static Map<String, DeliveryEntry> mapFromJson(dynamic json) {
+    final map = <String, DeliveryEntry>{};
+    if (json is Map && json.isNotEmpty) {
+      json = json.cast<String, dynamic>(); // ignore: parameter_assignments
+      for (final entry in json.entries) {
+        final value = DeliveryEntry.fromJson(entry.value);
+        if (value != null) {
+          map[entry.key] = value;
+        }
+      }
+    }
+    return map;
+  }
+
+  // maps a json object with a list of DeliveryEntry-objects as value to a dart map
+  static Map<String, List<DeliveryEntry>> mapListFromJson(
+    dynamic json, {
+    bool growable = false,
+  }) {
+    final map = <String, List<DeliveryEntry>>{};
+    if (json is Map && json.isNotEmpty) {
+      // ignore: parameter_assignments
+      json = json.cast<String, dynamic>();
+      for (final entry in json.entries) {
+        map[entry.key] = DeliveryEntry.listFromJson(
+          entry.value,
+          growable: growable,
+        );
+      }
+    }
+    return map;
+  }
+
+  /// The system keys: required in every entry, and never content fields.
+  static const requiredKeys = <String>{
+    'id',
+    'contentType',
+    'locale',
+    'locales',
+    'publishedAt',
+    'updatedAt',
   };
 }
 ''';

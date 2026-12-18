@@ -51,11 +51,13 @@ final page = await mburger.content.listDeliveryEntries(
 );
 
 for (final entry in page!.data) {
-  print(entry.id);
+  print('${entry.id}: ${entry['name']}');
 }
 print(page.meta?.total);
 ```
 
+- System fields are typed properties: `id`, `contentType`, `locale`, `locales`, `publishedAt`, `updatedAt`.
+- Content type fields are in `entry.fields`, keyed by field `apiId`, as the API returned them; `entry['name']` is a shortcut for `entry.fields['name']`.
 - For a `single` content type, `data` holds its only entry and `meta` is `null` (`page.isSingle`).
 - `filter` maps to `filter[<field>][<operator>]=<value>`. Operators: `eq`, `ne`, `in`, `nin`, `lt`, `lte`, `gt`, `gte`, `contains`, `startsWith`, `exists`.
 - `sort` takes comma-separated keys, `-` for descending. Default: `-publishedAt`.
