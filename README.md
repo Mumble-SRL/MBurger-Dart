@@ -28,11 +28,11 @@ final mburger = MBurgerClient(token: deliveryToken);
 - `httpClient` replaces the default `http.Client`, for example to log requests or mock responses in tests.
 - Never hardcode the token: load it from your build configuration (for example `--dart-define`).
 
-The client exposes the generated APIs:
+The client exposes the APIs:
 
 | Property | API | Methods |
 |----------|-----|---------|
-| `content` | `ContentApi` | `listDeliveryEntries`, `getDeliveryEntry` |
+| `content` | `MBurgerContentApi` (wraps `ContentApi`) | `listDeliveryEntries`, `getDeliveryEntry` |
 | `schema` | `SchemaApi` | `getDeliverySchema` |
 | `system` | `SystemApi` | `getDeliveryHealth` |
 
@@ -45,7 +45,7 @@ final page = await mburger.content.listDeliveryEntries(
   filter: {
     'price': {'lte': '20'},
   },
-  sort: '-publishedAt',
+  sort: ['-publishedAt'],
   skip: 0,
   take: 25,
 );
@@ -60,7 +60,7 @@ print(page.meta?.total);
 - Content type fields are in `entry.fields`, keyed by field `apiId`, as the API returned them; `entry['name']` is a shortcut for `entry.fields['name']`.
 - For a `single` content type, `data` holds its only entry and `meta` is `null` (`page.isSingle`).
 - `filter` maps to `filter[<field>][<operator>]=<value>`. Operators: `eq`, `ne`, `in`, `nin`, `lt`, `lte`, `gt`, `gte`, `contains`, `startsWith`, `exists`.
-- `sort` takes comma-separated keys, `-` for descending. Default: `-publishedAt`.
+- `sort` takes a list of keys, applied in order, `-` for descending. Default: `-publishedAt`.
 - `take` is at most 100. Default: 25.
 - `q` runs a full-text search.
 
@@ -70,7 +70,7 @@ print(page.meta?.total);
 final result = await mburger.content.getDeliveryEntry(
   'bottle',
   entryId,
-  populate: 'producer,image',
+  populate: ['producer', 'image'],
 );
 final entry = result!.data;
 ```
@@ -79,8 +79,10 @@ Both content methods accept:
 
 - `locale`: the locale to resolve localized fields in; `*` returns every locale as a raw map.
 - `fallback`: disables the locale fallback chain.
-- `fields`: comma-separated fields to return besides the system fields.
-- `populate`: comma-separated relation and asset fields to expand, with dot paths up to 3 levels deep.
+- `fields`: the list of fields to return besides the system fields.
+- `populate`: the list of relation and asset fields to expand, with dot paths up to 3 levels deep.
+
+List parameters (`fields`, `populate`, `sort`) are sent as comma-separated values: `['producer', 'image']` becomes `populate=producer,image`. Blank values are dropped, and an empty list leaves the parameter out. The generated `ContentApi`, which takes these parameters as strings, is available as `mburger.content.api`.
 
 ### Content model
 

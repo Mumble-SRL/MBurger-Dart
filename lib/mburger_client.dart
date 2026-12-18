@@ -1,5 +1,6 @@
 import 'package:http/http.dart' as http;
 import 'package:mburger/api/lib/api.dart';
+import 'package:mburger/mburger_content_api.dart';
 
 /// The MBurger environments the client can talk to.
 enum MBurgerEnvironment {
@@ -56,7 +57,8 @@ class MBurgerClient {
   final ApiClient apiClient;
 
   /// Entries of the content types.
-  late final ContentApi content = ContentApi(apiClient);
+  late final MBurgerContentApi content =
+      MBurgerContentApi(ContentApi(apiClient));
 
   /// The content model of the project.
   late final SchemaApi schema = SchemaApi(apiClient);
