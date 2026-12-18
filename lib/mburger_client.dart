@@ -4,13 +4,13 @@ import 'package:mburger/api/lib/api.dart';
 /// The MBurger environments the client can talk to.
 enum MBurgerEnvironment {
   /// The development environment.
-  develop('https://app-dev.mburger.app'),
+  develop('https://content-dev.mburger.app'),
 
   /// The production environment.
   ///
   /// Temporarily the same host as [develop], until production is live.
   // TODO(LO): Update the production URL when the production environment is live
-  production('https://app-dev.mburger.app');
+  production('https://content-dev.mburger.app');
 
   const MBurgerEnvironment(this.baseUrl);
 
